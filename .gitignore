@@ -1,0 +1,9 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+crash.log
+.ansible/
+*.retry
+*.pem
+.DS_Store

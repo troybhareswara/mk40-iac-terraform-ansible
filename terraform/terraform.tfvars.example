@@ -1,0 +1,5 @@
+subscription_id    = "ISI_SUBSCRIPTION_ID_ANDA"
+location           = "indonesiacentral"
+vm_size            = "Standard_B2ats_v2"
+vm_zone            = "3"
+student_identifier = "NIM_ANDA"
