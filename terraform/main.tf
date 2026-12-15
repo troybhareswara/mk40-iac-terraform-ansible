@@ -1,4 +1,4 @@
-git add .locals {
+locals {
   prefix = "mk40-${var.student_identifier}"
   tags = {
     course     = "MK40-DevOps"

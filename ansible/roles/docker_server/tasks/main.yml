@@ -68,14 +68,62 @@
     groups: docker
     append: yes
 
-- name: 10. Menjalankan kontainer campus-helpdesk-api (demo http-echo)
+- name: 10. Membuat direktori data persisten /opt/helpdesk-data
+  ansible.builtin.file:
+    path: /opt/helpdesk-data
+    state: directory
+    owner: devops_ops
+    group: devops_ops
+    mode: "0755"
+
+- name: 11. Menyalin source code campus-helpdesk-api ke server
+  ansible.builtin.copy:
+    src: helpdesk-app/
+    dest: /opt/helpdesk-app/
+    owner: root
+    group: root
+    mode: "0644"
+  register: app_src
+
+- name: 12. Build image multi-stage campus-helpdesk-api
+  community.docker.docker_image_build:
+    name: campus-helpdesk-api
+    tag: v1
+    path: /opt/helpdesk-app
+    rebuild: "{{ 'always' if app_src.changed else 'never' }}"
+
+- name: 13. Menjalankan kontainer campus-helpdesk-api (custom Go API)
   community.docker.docker_container:
     name: campus-helpdesk-api
-    image: hashicorp/http-echo:latest
-    command:
-      - "-listen=:8080"
-      - "-text=campus-helpdesk-api OK - {{ student_id }}"
+    image: campus-helpdesk-api:v1
+    env:
+      STUDENT_ID: "{{ student_id }}"
     ports:
       - "8080:8080"
+    volumes:
+      - /opt/helpdesk-data:/data
     restart_policy: always
     state: started
+    recreate: "{{ app_src.changed }}"
+
+- name: 14. Memastikan direktori privilege separation sshd tersedia
+  ansible.builtin.file:
+    path: /run/sshd
+    state: directory
+    mode: "0755"
+
+- name: 15. SSH Hardening - menonaktifkan login root (PermitRootLogin no)
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?\s*PermitRootLogin'
+    line: "PermitRootLogin no"
+    validate: "/usr/sbin/sshd -t -f %s"
+  notify: Restart SSH Service
+
+- name: 16. SSH Hardening - menonaktifkan login password (PasswordAuthentication no)
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?\s*PasswordAuthentication'
+    line: "PasswordAuthentication no"
+    validate: "/usr/sbin/sshd -t -f %s"
+  notify: Restart SSH Service
